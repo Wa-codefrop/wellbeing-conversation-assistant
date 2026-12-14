@@ -1,92 +1,71 @@
-# Privacy-Preserving Personalized Wellbeing Intelligence Platform
+# Wellbeing Conversation Assistant
 
-A dashboard-first research platform for supportive wellbeing conversations and privacy-preserving ML experiments. It is not a medical diagnosis system, clinical decision tool, or therapist replacement.
+A local conversational AI prototype by Wajeeh Hasan. It combines a React dashboard with a FastAPI backend, SQLite conversation history, optional document retrieval, and optional OpenAI responses.
 
-## Current Phase: Local RAG and Safety Prototype
+## Implementation
 
-The React + TypeScript dashboard remains the primary landing page. The FastAPI service now includes local SQLite multi-turn chat history, a deterministic high-risk phrase intercept, a trained six-class sentiment proxy, optional Chroma retrieval, and optional OpenAI generation. Streamlit is provided as a separate chat client. This remains a local research prototype, not a clinical or production-ready service.
+| Component | Current behavior |
+| --- | --- |
+| Dashboard | React and TypeScript interface for conversations and system status |
+| Conversation history | Recent turns stored locally in SQLite |
+| Retrieval | Optional Chroma index built from local source files |
+| Generation | Optional OpenAI integration with a local fallback |
+| Sentiment classifier | Six-class model whose label meanings have not been validated |
+| High-risk phrase handling | Deterministic phrase intercept with limited coverage |
+| Contact redaction | Email and phone pattern replacement for diagnostics |
 
-## Put Your Dataset Here
+Federated learning, differential privacy, authentication, and clinical validation remain future work. The repository name reflects the original research direction. This implementation is a local wellbeing prototype with limited privacy controls.
 
-The conventional pipeline input location is **`datasets/raw/`** at the repository root. The supplied files are already in `datasets/Mental Health Conversational AI Training Dataset/`; they can stay there because the build scripts discover the named source files under `datasets/`. Do not move or rename the originals.
+## Data and model setup
 
-For reference, the pipeline input layout is:
+Source datasets and trained model binaries are excluded from Git. A fresh checkout does not include them. Use only source files you have permission to process. The expected files and remaining provenance questions are described in [the dataset notes](docs/dataset.md) and [grounding boundaries](docs/dataset_grounding.md).
 
-```text
-datasets/raw/your_dataset.csv
+Place authorized source files under `datasets/raw/`. The scripts also discover the documented filenames elsewhere under `datasets/`.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python ml/scripts/train_safety_engine.py
+python ml/scripts/build_knowledge_base.py
+python ml/scripts/evaluate_retrieval.py
 ```
 
-Raw and derived dataset contents in every `datasets/` subfolder are excluded from Git, so they will not be committed or pushed. The scripts read source files locally. Review [the dataset findings](docs/dataset.md) and [grounding boundaries](docs/dataset_grounding.md) before using or redistributing the material.
+The first knowledge-index build downloads the MiniLM model. Training and retrieval require the corresponding source files. A matching excerpt may still contain an incorrect or unsuitable answer, and the retrieval threshold has not been calibrated with human relevance judgments.
 
-The API checks for non-hidden files under `datasets/`, excluding the generated `processed/`, `train/`, `validation/`, and `test/` folders. It does not read dataset contents.
+## Run locally
 
-## Project Quality Gates
+Copy `.env.example` to a local `.env` if configuration is needed. Setting `OPENAI_API_KEY` enables external processing of messages, recent history, and retrieved excerpts. Leave it unset for the local fallback.
 
-Use the repository-level automation to keep the local setup reproducible and the CI contract explicit:
+```bash
+docker compose up --build
+```
+
+| Service | Local address |
+| --- | --- |
+| Dashboard | http://localhost:5173 |
+| API documentation | http://localhost:8000/docs |
+| Streamlit chat client | http://localhost:8501 |
+
+Compose starts PostgreSQL as part of the development environment. Conversation sessions currently use SQLite. The example database credentials are for local development.
+
+To run the API separately, use `uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000`. Start the frontend with `cd frontend && npm install && npm run dev`.
+
+## Checks
 
 ```bash
 make install
+make install-frontend
 make lint
 make test
 make frontend-build
 make ci
 ```
 
-The project also includes a GitHub Actions workflow at `.github/workflows/ci.yml` that runs linting, the backend test suite, and a frontend production build on pushes and pull requests.
+GitHub Actions runs backend tests, frontend linting, and a production build. The tests cover consent handling, contact redaction, conversation sessions, generation fallback, and API behavior. See [engineering notes](docs/engineering.md) for the check definitions.
 
-## Run Locally
+## Limits
 
-Create and activate a virtual environment, then install requirements:
+This prototype has no clinical validation and must not be used for diagnosis or treatment. The sentiment model is not a validated crisis classifier. Keyword handling can miss high-risk messages.
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-```
-
-Train the local sentiment proxy and build/evaluate the knowledge index:
-
-```bash
-python ml/scripts/train_safety_engine.py
-python ml/scripts/build_knowledge_base.py
-python ml/scripts/evaluate_retrieval.py
-pytest
-```
-
-The first index build downloads the MiniLM model. Set `OPENAI_API_KEY` in a local `.env` only if you explicitly want user messages and retrieved excerpts sent to OpenAI; without a key, the service uses its local fallback.
-
-Start the dashboard, API, PostgreSQL, and optional Streamlit client:
-
-```bash
-docker compose up --build
-```
-
-Open `http://localhost:5173` for the dashboard, `http://localhost:8000/docs` for the API, and `http://localhost:8501` for Streamlit.
-
-For frontend-only development, run `cd frontend && npm install && npm run dev`. For local API/Streamlit development, use `uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000` and `streamlit run backend/app/ui.py` from the repository root.
-
-## Planned Phases
-
-1. Project foundation and dataset review
-2. Authentication and profiles
-3. Dataset inspection, validation, and preprocessing
-4. Baseline NLP model and evaluation
-5. Dashboard expansion
-6. Local RAG assistant and personalization
-7. Wellbeing tracking and insights
-8. Safety classification
-9. Federated learning
-10. Differential privacy
-11. Research dashboards and experiments
-12. Security, tests, and documentation
-
-Each phase will be validated, committed, and pushed to the configured GitHub remote separately. Generated metrics will only be shown after they are produced by the actual pipeline.
-
-## Safety and Privacy Limits
-
-- The trained classifier predicts six undocumented sentiment labels; it is not a validated safety-risk model. Only the explicit keyword intercept has a deterministic high-risk behavior, and it is not exhaustive.
-- Retrieved training conversations/intents are unverified. Similarity is not correctness, and the configured retrieval threshold has not been calibrated with human relevance judgments.
-- SQLite chat history is local but not encrypted or authenticated. Do not expose this prototype to untrusted users or store identifiable records in it.
-- OpenAI is optional. When configured, messages, recent history, and retrieved excerpts leave the machine for provider processing; get appropriate consent and review retention terms.
-- The provided dataset has no verified license/provenance file. Do not redistribute it or make model release claims until its terms and privacy issues are resolved.
-- Federated learning and differential privacy are planned, not active protections. Local Compose credentials are for development only.
+SQLite history has no application-level authentication or encryption. Keep the service local and use synthetic conversations when demonstrating it. Review dataset permissions and provider processing terms before using personal material. The supplied dataset collection has no verified license or provenance record in this repository.
